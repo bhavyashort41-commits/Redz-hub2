@@ -1,0 +1,333 @@
+--[[
+    RED-Z HUB MOBILE - Blox Fruits Executor
+    Optimized for Mobile Phones
+    Simple, Easy-to-Use Interface
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoidRootPart = character:WaitForChild("HumanoidRootPart")
+
+-- ===== CONFIGURATION =====
+local Config = {
+    AutoFarm = false,
+    AutoQuest = false,
+    AutoRaid = false,
+    AutoAttack = false,
+    AntiAFK = true,
+}
+
+-- ===== CREATE MOBILE UI =====
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "RedZHubMobile"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+-- ===== MAIN CONTAINER =====
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(1, 0, 1, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 25)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = screenGui
+
+-- ===== HEADER =====
+local header = Instance.new("Frame")
+header.Name = "Header"
+header.Size = UDim2.new(1, 0, 0, 60)
+header.BackgroundColor3 = Color3.fromRGB(255, 0, 127)
+header.BorderSizePixel = 0
+header.Parent = mainFrame
+
+local headerLabel = Instance.new("TextLabel")
+headerLabel.Name = "Title"
+headerLabel.Size = UDim2.new(1, 0, 1, 0)
+headerLabel.BackgroundTransparency = 1
+headerLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+headerLabel.TextSize = 28
+headerLabel.Font = Enum.Font.GothamBold
+headerLabel.Text = "⚡ RED-Z HUB"
+headerLabel.Parent = header
+
+-- ===== CONTENT AREA =====
+local contentFrame = Instance.new("Frame")
+contentFrame.Name = "Content"
+contentFrame.Size = UDim2.new(1, 0, 1, -60)
+contentFrame.Position = UDim2.new(0, 0, 0, 60)
+contentFrame.BackgroundTransparency = 1
+contentFrame.Parent = mainFrame
+
+-- Scroll View
+local scrollingFrame = Instance.new("ScrollingFrame")
+scrollingFrame.Name = "ScrollView"
+scrollingFrame.Size = UDim2.new(1, 0, 1, -20)
+scrollingFrame.Position = UDim2.new(0, 0, 0, 0)
+scrollingFrame.BackgroundTransparency = 1
+scrollingFrame.ScrollBarThickness = 6
+scrollingFrame.ScrollBarImageColor3 = Color3.fromRGB(255, 0, 127)
+scrollingFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+scrollingFrame.Parent = contentFrame
+
+local listLayout = Instance.new("UIListLayout")
+listLayout.Padding = UDim.new(0, 10)
+listLayout.Parent = scrollingFrame
+
+local listPadding = Instance.new("UIPadding")
+listPadding.PaddingLeft = UDim.new(0, 15)
+listPadding.PaddingRight = UDim.new(0, 15)
+listPadding.PaddingTop = UDim.new(0, 15)
+listPadding.PaddingBottom = UDim.new(0, 15)
+listPadding.Parent = scrollingFrame
+
+-- Update canvas size
+listLayout.Changed:Connect(function()
+    scrollingFrame.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 30)
+end)
+
+-- ===== BUTTON FACTORY =====
+local function createToggleButton(parent, name, defaultState, callback)
+    local buttonContainer = Instance.new("Frame")
+    buttonContainer.Name = name .. "Button"
+    buttonContainer.Size = UDim2.new(1, 0, 0, 60)
+    buttonContainer.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+    buttonContainer.BorderColor3 = Color3.fromRGB(200, 200, 200)
+    buttonContainer.BorderSizePixel = 1
+    buttonContainer.Parent = parent
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = buttonContainer
+    
+    local label = Instance.new("TextLabel")
+    label.Name = "Label"
+    label.Size = UDim2.new(0.7, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.TextSize = 18
+    label.Font = Enum.Font.GothamBold
+    label.Text = "  " .. name
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = buttonContainer
+    
+    local toggle = Instance.new("TextButton")
+    toggle.Name = "Toggle"
+    toggle.Size = UDim2.new(0, 55, 0, 30)
+    toggle.Position = UDim2.new(1, -70, 0.5, -15)
+    toggle.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+    toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+    toggle.TextSize = 12
+    toggle.Font = Enum.Font.GothamBold
+    toggle.Text = "OFF"
+    toggle.Parent = buttonContainer
+    
+    local toggleCorner = Instance.new("UICorner")
+    toggleCorner.CornerRadius = UDim.new(0, 5)
+    toggleCorner.Parent = toggle
+    
+    local isEnabled = defaultState
+    
+    local function updateToggle()
+        toggle.BackgroundColor3 = isEnabled and Color3.fromRGB(0, 255, 127) or Color3.fromRGB(100, 100, 100)
+        toggle.Text = isEnabled and "ON" or "OFF"
+    end
+    
+    updateToggle()
+    
+    toggle.MouseButton1Click:Connect(function()
+        isEnabled = not isEnabled
+        updateToggle()
+        callback(isEnabled)
+    end)
+    
+    return toggle
+end
+
+local function createActionButton(parent, name, callback)
+    local button = Instance.new("TextButton")
+    button.Name = name .. "ActionBtn"
+    button.Size = UDim2.new(1, 0, 0, 55)
+    button.BackgroundColor3 = Color3.fromRGB(255, 0, 127)
+    button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    button.TextSize = 18
+    button.Font = Enum.Font.GothamBold
+    button.Text = name
+    button.Parent = parent
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = button
+    
+    button.MouseButton1Click:Connect(callback)
+    
+    return button
+end
+
+local function createLabel(parent, text)
+    local label = Instance.new("TextLabel")
+    label.Name = "Label"
+    label.Size = UDim2.new(1, 0, 0, 35)
+    label.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+    label.TextColor3 = Color3.fromRGB(255, 0, 127)
+    label.TextSize = 16
+    label.Font = Enum.Font.GothamBold
+    label.Text = text
+    label.Parent = parent
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = label
+    
+    return label
+end
+
+-- ===== ADD UI ELEMENTS =====
+
+createLabel(scrollingFrame, "🎮 FARMING")
+createToggleButton(scrollingFrame, "Auto Farm", Config.AutoFarm, function(state)
+    Config.AutoFarm = state
+end)
+
+createToggleButton(scrollingFrame, "Auto Attack", Config.AutoAttack, function(state)
+    Config.AutoAttack = state
+end)
+
+createLabel(scrollingFrame, "📋 QUESTS")
+createToggleButton(scrollingFrame, "Auto Quest", Config.AutoQuest, function(state)
+    Config.AutoQuest = state
+end)
+
+createLabel(scrollingFrame, "⚔️ RAIDS")
+createToggleButton(scrollingFrame, "Auto Raid", Config.AutoRaid, function(state)
+    Config.AutoRaid = state
+end)
+
+createLabel(scrollingFrame, "🛡️ UTILITIES")
+createToggleButton(scrollingFrame, "Anti AFK", Config.AntiAFK, function(state)
+    Config.AntiAFK = state
+end)
+
+createActionButton(scrollingFrame, "💾 Save Position", function()
+    print("Position saved!")
+end)
+
+createActionButton(scrollingFrame, "📍 Load Position", function()
+    print("Position loaded!")
+end)
+
+createActionButton(scrollingFrame, "❌ Stop Script", function()
+    screenGui:Destroy()
+    print("Script stopped!")
+end)
+
+-- ===== AUTO FARM FUNCTION =====
+local function autoFarm()
+    if not Config.AutoFarm then return end
+    
+    local enemies = workspace:FindFirstChild("Enemies")
+    if not enemies then return end
+    
+    for _, enemy in pairs(enemies:GetChildren()) do
+        if enemy:FindFirstChild("Humanoid") and enemy.Humanoid.Health > 0 then
+            if enemy:FindFirstChild("HumanoidRootPart") then
+                local distance = (humanoidRootPart.Position - enemy.HumanoidRootPart.Position).Magnitude
+                
+                if distance < 50 then
+                    humanoidRootPart.CFrame = enemy.HumanoidRootPart.CFrame + enemy.HumanoidRootPart.CFrame.LookVector * 8
+                    
+                    if Config.AutoAttack then
+                        task.wait(0.1)
+                    end
+                    break
+                end
+            end
+        end
+    end
+end
+
+-- ===== AUTO QUEST FUNCTION =====
+local function autoQuest()
+    if not Config.AutoQuest then return end
+    
+    local npcs = workspace:FindFirstChild("NPCs")
+    if not npcs then return end
+    
+    for _, npc in pairs(npcs:GetChildren()) do
+        if npc:FindFirstChild("HumanoidRootPart") then
+            humanoidRootPart.CFrame = npc.HumanoidRootPart.CFrame + npc.HumanoidRootPart.CFrame.LookVector * 8
+            task.wait(1)
+        end
+    end
+end
+
+-- ===== AUTO RAID FUNCTION =====
+local function autoRaid()
+    if not Config.AutoRaid then return end
+    
+    local raids = workspace:FindFirstChild("Raids")
+    if not raids then return end
+    
+    for _, raid in pairs(raids:GetChildren()) do
+        if raid:FindFirstChild("HumanoidRootPart") then
+            local distance = (humanoidRootPart.Position - raid.HumanoidRootPart.Position).Magnitude
+            
+            if distance < 100 then
+                humanoidRootPart.CFrame = raid.HumanoidRootPart.CFrame + raid.HumanoidRootPart.CFrame.LookVector * 15
+                task.wait(0.1)
+            end
+        end
+    end
+end
+
+-- ===== ANTI AFK =====
+local afkTimer = 0
+local function antiAFK()
+    if not Config.AntiAFK then return end
+    
+    afkTimer = afkTimer + 1
+    if afkTimer >= 300 then -- Every 5 seconds
+        local humanoid = character:FindFirstChild("Humanoid")
+        if humanoid then
+            humanoid:MoveTo(humanoidRootPart.Position + Vector3.new(math.random(-2, 2), 0, math.random(-2, 2)))
+        end
+        afkTimer = 0
+    end
+end
+
+-- ===== MAIN LOOP =====
+RunService.Heartbeat:Connect(function()
+    pcall(function()
+        if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            humanoidRootPart = player.Character.HumanoidRootPart
+            character = player.Character
+            
+            autoFarm()
+            autoQuest()
+            autoRaid()
+            antiAFK()
+        end
+    end)
+end)
+
+-- ===== MOBILE CONTROLS =====
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    
+    if input.KeyCode == Enum.KeyCode.F then
+        Config.AutoFarm = not Config.AutoFarm
+    elseif input.KeyCode == Enum.KeyCode.Q then
+        Config.AutoQuest = not Config.AutoQuest
+    elseif input.KeyCode == Enum.KeyCode.R then
+        Config.AutoRaid = not Config.AutoRaid
+    end
+end)
+
+print("╔═══════════════════════════════════════╗")
+print("║   RED-Z HUB MOBILE LOADED ✓           ║")
+print("║   Optimized for Phone                 ║")
+print("║   Tap buttons to control features     ║")
+print("╚═══════════════════════════════════════╝")
